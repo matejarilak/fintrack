@@ -14,7 +14,7 @@ namespace FinTrack.Domain.Models
         public int AccountId { get; private set; }
         public Account Account { get; private set; } = null!;
 
-        public long AmountInParas { get; private set; }
+        public decimal Amount { get; private set; }
         public DateOnly Date { get; private set; }
         public string? Description { get; private set; }
 
@@ -25,7 +25,7 @@ namespace FinTrack.Domain.Models
         protected Transaction(
             int userId,
             int accountId,
-            long amountInParas,
+            decimal amount,
             DateOnly date,
             string? description)
         {
@@ -37,9 +37,14 @@ namespace FinTrack.Domain.Models
                 throw new ArgumentOutOfRangeException(
                     nameof(accountId), "Select an account.");
 
-            if (amountInParas <= 0)
+            if (amount <= 0)
                 throw new ArgumentOutOfRangeException(
-                    nameof(amountInParas), "The amount must be greater than zero.");
+                    nameof(amount), "The amount must be greater than zero.");
+
+            if (decimal.Round(amount, 2) != amount)
+                throw new ArgumentException(
+                    "The amount must have at most two decimal places.",
+                    nameof(amount));
 
             if (date > DateOnly.FromDateTime(DateTime.Today))
                 throw new ArgumentOutOfRangeException(
@@ -47,13 +52,13 @@ namespace FinTrack.Domain.Models
 
             UserId = userId;
             AccountId = accountId;
-            AmountInParas = amountInParas;
+            Amount = amount;
             Date = date;
             Description = string.IsNullOrWhiteSpace(description)
                 ? null
                 : description.Trim();
         }
 
-        public abstract long GetBalanceImpactInParas(int accountId);
+        public abstract decimal GetBalanceImpact(int accountId);
     }
 }

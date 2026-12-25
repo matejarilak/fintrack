@@ -14,14 +14,14 @@ namespace FinTrack.Domain.Models
 
         public string Name { get; private set; }
         public AccountType Type { get; private set; }
-        public long OpeningBalanceInParas { get; private set; }
+        public decimal OpeningBalance { get; private set; }
 
         private Account()
         {
             Name = null!;
         }
 
-        public Account(int userId, string name, AccountType type, long openingBalanceInParas)
+        public Account(int userId, string name, AccountType type, decimal openingBalance)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(userId);
 
@@ -30,15 +30,19 @@ namespace FinTrack.Domain.Models
             if (!Enum.IsDefined(type))
                 throw new ArgumentException("Select an account type.", nameof(type));
 
-            if (openingBalanceInParas < 0)
+            if (openingBalance < 0m)
                 throw new ArgumentOutOfRangeException(
-                    nameof(openingBalanceInParas),
-                    "The opening balance must be zero or greater.");
+                    nameof(openingBalance), "The opening balance must be zero or greater.");
+
+            if (decimal.Round(openingBalance, 2) != openingBalance)
+                throw new ArgumentException(
+                    "The opening balance must have at most two decimal places.",
+                    nameof(openingBalance));
 
             UserId = userId;
             Name = name.Trim();
             Type = type;
-            OpeningBalanceInParas = openingBalanceInParas;
+            OpeningBalance = openingBalance;
         }
     }
 }

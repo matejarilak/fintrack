@@ -27,8 +27,8 @@ namespace FinTrack.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<long>("OpeningBalanceInParas")
-                        .HasColumnType("INTEGER");
+                    b.Property<decimal>("OpeningBalance")
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("Type")
                         .HasColumnType("INTEGER");
@@ -43,7 +43,43 @@ namespace FinTrack.Data.Migrations
 
                     b.ToTable("Accounts", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Accounts_OpeningBalanceInParas", "OpeningBalanceInParas >= 0");
+                            t.HasCheckConstraint("CK_Accounts_OpeningBalance", "CAST(OpeningBalance AS NUMERIC) >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("FinTrack.Domain.Models.Budget", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("Limit")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CategoryId", "Year", "Month")
+                        .IsUnique();
+
+                    b.ToTable("Budgets", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Budgets_Limit", "CAST(\"Limit\" AS NUMERIC) > 0");
+
+                            t.HasCheckConstraint("CK_Budgets_Month", "\"Month\" BETWEEN 1 AND 12");
+
+                            t.HasCheckConstraint("CK_Budgets_Year", "\"Year\" BETWEEN 1 AND 9999");
                         });
                 });
 
@@ -74,6 +110,48 @@ namespace FinTrack.Data.Migrations
 
                             t.HasCheckConstraint("CK_Categories_Type", "Type IN (1, 2)");
                         });
+                });
+
+            modelBuilder.Entity("FinTrack.Domain.Models.Transaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(13)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "AccountId");
+
+                    b.ToTable("Transactions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Transactions_Amount", "CAST(Amount AS NUMERIC) > 0");
+
+                            t.HasCheckConstraint("CK_Transactions_Kind", "(\r\n    Kind IN ('Income', 'Expense')\r\n    AND CategoryId IS NOT NULL\r\n    AND DestinationAccountId IS NULL\r\n)\r\nOR\r\n(\r\n    Kind = 'Transfer'\r\n    AND CategoryId IS NULL\r\n    AND DestinationAccountId IS NOT NULL\r\n    AND DestinationAccountId <> AccountId\r\n)");
+                        });
+
+                    b.HasDiscriminator<string>("Kind").HasValue("Transaction");
+
+                    b.UseTphMappingStrategy();
                 });
 
             modelBuilder.Entity("FinTrack.Domain.Models.User", b =>
@@ -112,6 +190,67 @@ namespace FinTrack.Data.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("FinTrack.Domain.Models.ExpenseTransaction", b =>
+                {
+                    b.HasBaseType("FinTrack.Domain.Models.Transaction");
+
+                    b.Property<int>("CategoryId")
+                        .ValueGeneratedOnUpdateSometimes()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("CategoryId");
+
+                    b.HasIndex("UserId", "CategoryId");
+
+                    b.ToTable(t =>
+                        {
+                            t.HasCheckConstraint("CK_Transactions_Amount", "CAST(Amount AS NUMERIC) > 0");
+
+                            t.HasCheckConstraint("CK_Transactions_Kind", "(\r\n    Kind IN ('Income', 'Expense')\r\n    AND CategoryId IS NOT NULL\r\n    AND DestinationAccountId IS NULL\r\n)\r\nOR\r\n(\r\n    Kind = 'Transfer'\r\n    AND CategoryId IS NULL\r\n    AND DestinationAccountId IS NOT NULL\r\n    AND DestinationAccountId <> AccountId\r\n)");
+                        });
+
+                    b.HasDiscriminator().HasValue("Expense");
+                });
+
+            modelBuilder.Entity("FinTrack.Domain.Models.IncomeTransaction", b =>
+                {
+                    b.HasBaseType("FinTrack.Domain.Models.Transaction");
+
+                    b.Property<int>("CategoryId")
+                        .ValueGeneratedOnUpdateSometimes()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("CategoryId");
+
+                    b.HasIndex("UserId", "CategoryId");
+
+                    b.ToTable(t =>
+                        {
+                            t.HasCheckConstraint("CK_Transactions_Amount", "CAST(Amount AS NUMERIC) > 0");
+
+                            t.HasCheckConstraint("CK_Transactions_Kind", "(\r\n    Kind IN ('Income', 'Expense')\r\n    AND CategoryId IS NOT NULL\r\n    AND DestinationAccountId IS NULL\r\n)\r\nOR\r\n(\r\n    Kind = 'Transfer'\r\n    AND CategoryId IS NULL\r\n    AND DestinationAccountId IS NOT NULL\r\n    AND DestinationAccountId <> AccountId\r\n)");
+                        });
+
+                    b.HasDiscriminator().HasValue("Income");
+                });
+
+            modelBuilder.Entity("FinTrack.Domain.Models.TransferTransaction", b =>
+                {
+                    b.HasBaseType("FinTrack.Domain.Models.Transaction");
+
+                    b.Property<int>("DestinationAccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasIndex("UserId", "DestinationAccountId");
+
+                    b.ToTable(t =>
+                        {
+                            t.HasCheckConstraint("CK_Transactions_Amount", "CAST(Amount AS NUMERIC) > 0");
+
+                            t.HasCheckConstraint("CK_Transactions_Kind", "(\r\n    Kind IN ('Income', 'Expense')\r\n    AND CategoryId IS NOT NULL\r\n    AND DestinationAccountId IS NULL\r\n)\r\nOR\r\n(\r\n    Kind = 'Transfer'\r\n    AND CategoryId IS NULL\r\n    AND DestinationAccountId IS NOT NULL\r\n    AND DestinationAccountId <> AccountId\r\n)");
+                        });
+
+                    b.HasDiscriminator().HasValue("Transfer");
+                });
+
             modelBuilder.Entity("FinTrack.Domain.Models.Account", b =>
                 {
                     b.HasOne("FinTrack.Domain.Models.User", "User")
@@ -119,6 +258,26 @@ namespace FinTrack.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("FinTrack.Domain.Models.Budget", b =>
+                {
+                    b.HasOne("FinTrack.Domain.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FinTrack.Domain.Models.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("UserId", "CategoryId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
 
                     b.Navigation("User");
                 });
@@ -132,6 +291,62 @@ namespace FinTrack.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("FinTrack.Domain.Models.Transaction", b =>
+                {
+                    b.HasOne("FinTrack.Domain.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FinTrack.Domain.Models.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("UserId", "AccountId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("FinTrack.Domain.Models.ExpenseTransaction", b =>
+                {
+                    b.HasOne("FinTrack.Domain.Models.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("UserId", "CategoryId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("FinTrack.Domain.Models.IncomeTransaction", b =>
+                {
+                    b.HasOne("FinTrack.Domain.Models.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("UserId", "CategoryId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("FinTrack.Domain.Models.TransferTransaction", b =>
+                {
+                    b.HasOne("FinTrack.Domain.Models.Account", "DestinationAccount")
+                        .WithMany()
+                        .HasForeignKey("UserId", "DestinationAccountId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DestinationAccount");
                 });
 
             modelBuilder.Entity("FinTrack.Domain.Models.User", b =>
